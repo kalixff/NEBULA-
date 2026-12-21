@@ -130,11 +130,21 @@
     onehit: { name: 'ONE HIT', icon: '☠', beam: false, desc: 'One hit and you are dead. Enemies start weak but grow tougher fast.' },
     bossrush: { name: 'BOSS RUSH', icon: '♛', beam: true, desc: 'Non-stop bosses, each tougher than the last. A little repair after each kill.' }
   };
+  // Niveaux de difficulté. HARD = la difficulté d'origine du jeu (tous les coefficients à 1).
+  const DIFFS = {
+    easy:   { name: 'EASY',   icon: '☆', hp: 0.65, boss: 0.55, spd: 0.82, dmg: 0.7,  beam: 0.7,  shield: 1.15, drops: 1.4,  desc: 'Weaker enemies and bosses, slower and softer bullets, narrow AEGIS shield, faster OMEGA charge.' },
+    normal: { name: 'NORMAL', icon: '★', hp: 0.85, boss: 0.78, spd: 0.92, dmg: 0.85, beam: 0.85, shield: 1.55, drops: 1.15, desc: 'A fairer challenge: tougher than easy, but bosses and the AEGIS shield are more forgiving.' },
+    hard:   { name: 'HARD',   icon: '✪', hp: 1,    boss: 1,    spd: 1,    dmg: 1,    beam: 1,    shield: 1.9,  drops: 1,    desc: 'The original difficulty. Full-strength bosses and the wide AEGIS shield. Good luck.' }
+  };
+  let diffId = store.get('nebula.diff');
+  if (!DIFFS[diffId]) diffId = 'normal';
+  const DF = () => DIFFS[diffId];
+  const dsuf = () => (diffId === 'hard' ? '' : '.' + diffId); // HARD garde les anciens records
   // OMEGA BEAM : charge (base + step * utilisations) sans être touché, immobile pendant le tir.
   const BEAM = { base: 12, step: 5, wind: 0.55, dur: 1.4, half: 34, dmgFrac: 0.18 };
-  const beamNeed = () => BEAM.base + BEAM.step * (player.beamUses || 0);
-  const bestKey = () => (G.modeId === 'survival' ? 'nebula.best' : 'nebula.best.' + G.modeId);
-  const bestOf = (id) => parseInt(store.get(id === 'survival' ? 'nebula.best' : 'nebula.best.' + id) || '0', 10) || 0;
+  const beamNeed = () => (BEAM.base + BEAM.step * (player.beamUses || 0)) * DF().beam;
+  const bestKey = () => (G.modeId === 'survival' ? 'nebula.best' : 'nebula.best.' + G.modeId) + dsuf();
+  const bestOf = (id) => parseInt(store.get((id === 'survival' ? 'nebula.best' : 'nebula.best.' + id) + dsuf()) || '0', 10) || 0;
   const G = {
     modeId: 'survival',
     mode: 'start', score: 0, best: parseInt(store.get('nebula.best') || '0', 10) || 0,
@@ -147,6 +157,47 @@
     spread: 0, rapid: 0, shield: 0, bombs: 1, tilt: 0, alive: false, dashCd: 0, pulseCd: 0, face: 0, charge: 0, beamT: -1, beamUses: 0, beamTick: 0
   };
   const bullets = [], ebullets = [], enemies = [], powerups = [], particles = [], texts = [];
+  /* ------------------------------ trophies ---------------------------- */
+  const TROPHIES = [
+    { id: 'w5', icon: '★', name: 'WAVE 5', desc: 'Reach wave 5 in any mode' },
+    { id: 'w10', icon: '★', name: 'WAVE 10', desc: 'Reach wave 10 in any mode' },
+    { id: 'w20', icon: '✪', name: 'WAVE 20', desc: 'Reach wave 20 in any mode' },
+    { id: 'boss', icon: '♛', name: 'BOSS DOWN', desc: 'Defeat any boss' },
+    { id: 'rush3', icon: '☠', name: 'RUSHER', desc: 'Defeat 3 bosses in a single BOSS RUSH run' },
+    { id: 'combo8', icon: '×', name: 'MAX COMBO', desc: 'Reach the ×8 combo multiplier' },
+    { id: 'perfect3', icon: '◈', name: 'UNTOUCHED', desc: 'Clear 3 waves without a hit in one run' },
+    { id: 'score10k', icon: '◆', name: '10K CLUB', desc: 'Score 10,000 points in one run' },
+    { id: 'beam', icon: '║', name: 'OMEGA', desc: 'Fire the OMEGA BEAM' },
+    { id: 'sniper', icon: '⌖', name: 'COUNTER SNIPE', desc: 'Destroy a SNIPER' },
+    { id: 'splitter', icon: '❖', name: 'DIVIDE', desc: 'Destroy a SPLITTER' },
+    { id: 'nova', icon: '✹', name: 'SUPERNOVA', desc: 'Defeat the final boss' }
+  ];
+  let got = [];
+  try { const sv = JSON.parse(store.get('nebula.trophies') || '[]'); if (Array.isArray(sv)) got = sv; } catch (err) { /* none */ }
+  // Paliers : nombre de trophées requis. Le code REDEEM débloque tout d'un coup.
+  const REDEEM_CODE = '1441';
+  let allOpen = store.get('nebula.all') === '1';
+  const SKIN_NEED = { vanguard: 0, nova: 1, comet: 2, phantom: 3, echo: 5, solaris: 6, viper: 8, titan: 10 };
+  const SKILL_NEED = { drone: 0, overdrive: 0, magnet: 1, scav: 2, plating: 3, warp: 4, afterburn: 5, surge: 6, leech: 7, arc: 8, wind: 9, arsenal: 10 };
+  const skinNeed = (k) => SKIN_NEED[k.id] || 0;
+  const skillNeed = (k) => SKILL_NEED[k.id] || 0;
+  const skinOpen = (k) => allOpen || got.length >= skinNeed(k);
+  const skillOpen = (k) => allOpen || got.length >= skillNeed(k);
+  // sécurité : un vaisseau / skill sauvegardé mais encore verrouillé est retiré
+  if (!skinOpen(SHIP)) { skinIdx = 0; SHIP = SKINS[0]; }
+  eq = eq.filter((id) => skillOpen(SKILLS.find((k) => k.id === id)));
+  function unlock(id) {
+    if (got.includes(id)) return;
+    const t = TROPHIES.find((x) => x.id === id);
+    if (!t) return;
+    got.push(id);
+    store.set('nebula.trophies', JSON.stringify(got));
+    setTimeout(() => { if (G.mode === 'playing' || G.mode === 'dying') showBanner('TROPHY · ' + t.name, 'clear'); }, 900);
+    const fresh = SKINS.filter((k) => skinNeed(k) === got.length).map((k) => 'SHIP ' + k.name)
+      .concat(SKILLS.filter((k) => skillNeed(k) === got.length).map((k) => 'SKILL ' + k.name));
+    if (fresh.length) setTimeout(() => { if (G.mode === 'playing' || G.mode === 'dying') showBanner('UNLOCKED · ' + fresh[0], 'clear'); }, 2600);
+    Sound.tone(700, 0.25, 'triangle', 0.06, 1500);
+  }
   const SPEC = {
     scout:  { r: 14, hp: 2,  score: 12,  color: '#ff5bb0' },
     zig:    { r: 15, hp: 2,  score: 18,  color: '#ffd166' },
@@ -154,6 +205,7 @@
     dasher: { r: 14, hp: 3,  score: 28,  color: '#ff9f43' },
     tank:   { r: 24, hp: 10, score: 60,  color: '#b98cff' },
     sniper: { r: 16, hp: 3,  score: 45,  color: '#5b9dff' },
+    splitter: { r: 21, hp: 5, score: 40, color: '#e8ff5a' },
     boss:   { r: 54, hp: 100, score: 400, color: '#ff4757' }
   };
   const PU = {
@@ -337,6 +389,7 @@
   window.addEventListener('pointercancel', endDrag);
 
   window.addEventListener('keydown', (e) => {
+    if (e.target && e.target.tagName === 'INPUT') return;
     userActivated = true;
     const k = e.key.toLowerCase();
     if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' '].includes(k)) e.preventDefault();
@@ -362,6 +415,7 @@
   function addScore(base, x, y, color) {
     const pts = base * G.mult * (G.dbl > 0 ? 2 : 1);
     G.score += pts;
+    if (G.score >= 10000) unlock('score10k');
     if (x !== undefined) popup(x, y, '+' + pts, color);
   }
   function comboUp() {
@@ -370,6 +424,7 @@
     const m = Math.min(8, 1 + Math.floor(G.combo / 4));
     if (m > G.mult && m > 1) { showBanner('COMBO ×' + m, 'clear'); Sound.tone(500 + m * 60, 0.12, 'triangle', 0.05, 900 + m * 80); }
     G.mult = m;
+    if (m >= 8) unlock('combo8');
     if (G.combo > G.maxCombo) G.maxCombo = G.combo;
   }
   function comboReset() { G.combo = 0; G.comboT = 0; G.mult = 1; }
@@ -378,10 +433,13 @@
   function bossNo() { return G.modeId === 'bossrush' ? G.wave : Math.floor(G.wave / 4); }
   function startWave() {
     G.wave++;
+    if (G.wave >= 5) unlock('w5');
+    if (G.wave >= 10) unlock('w10');
+    if (G.wave >= 20) unlock('w20');
     G.waveActive = true;
     G.waveHit = false;
     G.bossWave = G.modeId === 'bossrush' || G.wave % 4 === 0;
-    G.bs = 1 + Math.min(0.5, G.wave * 0.03);
+    G.bs = (1 + Math.min(0.5, G.wave * 0.03)) * DF().spd;
     if (G.bossWave) {
       G.remaining = 0;
       spawnEnemy('boss');
@@ -401,6 +459,7 @@
   function pickType() {
     const r = Math.random(), w = G.wave;
     if (w >= 5 && r < 0.1) return 'sniper';
+    if (w >= 6 && r < 0.18) return 'splitter';
     if (w >= 3 && r < 0.12) return 'tank';
     if (w >= 2 && r < 0.26) return 'dasher';
     if (w >= 2 && r < 0.5) return 'gunner';
@@ -421,12 +480,12 @@
       const bi = Math.min(bossNo() - 1, FINAL);
       e.bk = bi; e.color = BOSSES[bi].color; e.name = BOSSES[bi].name;
       const B = BOSSES[bi];
-      e.hp = e.maxHp = Math.round((B.hp + G.wave * B.per) * (G.modeId === 'onehit' ? 0.6 + G.wave * 0.1 : 1));
+      e.hp = e.maxHp = Math.round((B.hp + G.wave * B.per) * (G.modeId === 'onehit' ? 0.6 + G.wave * 0.1 : 1) * DF().boss);
       e.armor = B.armor;
       if (bi === FINAL) e.r = 64;
     } else {
       const hm = G.modeId === 'onehit' ? 0.5 + (G.wave - 1) * 0.28 : 1 + (G.wave - 1) * 0.13;
-      e.maxHp = e.hp = Math.max(1, Math.round(s.hp * hm));
+      e.maxHp = e.hp = Math.max(1, Math.round(s.hp * hm * DF().hp));
       e.baseX = e.x;
     }
     enemies.push(e);
@@ -456,7 +515,7 @@
         G.waveActive = false;
         G.wavePause = 2.2;
         const perfect = !G.waveHit && player.alive;
-        if (perfect) { G.perfects++; addScore(60 * G.wave, player.x, player.y - 34, '#ffd166'); }
+        if (perfect) { G.perfects++; if (G.perfects >= 3) unlock('perfect3'); addScore(60 * G.wave, player.x, player.y - 34, '#ffd166'); }
         if (!G.bossWave) {
           addScore(25 * G.wave);
           showBanner('WAVE ' + G.wave + ' CLEAR' + (perfect ? ' · PERFECT' : ''), 'clear');
@@ -531,7 +590,7 @@
   }
   function useBeam() {
     if (!MODES[G.modeId].beam || G.mode !== 'playing' || !player.alive || player.beamT >= 0 || player.charge < beamNeed()) return;
-    player.beamT = 0; player.beamTick = 0; player.charge = 0;
+    player.beamT = 0; player.beamTick = 0; player.charge = 0; unlock('beam');
     showBanner('OMEGA BEAM Lv.' + (player.beamUses + 1), 'clear');
     Sound.tone(120, 0.55, 'sawtooth', 0.09, 900);
     buzz([20, 30, 40]);
@@ -721,6 +780,10 @@
             if (e.x < -70 || e.x > W + 70 || e.y > H + 70 || e.y < -90) { enemies.splice(i, 1); continue; }
           }
           break;
+        case 'splitter':
+          e.y += 62 * dt;
+          e.x += Math.sin(e.t * 1.6 + e.phase) * 70 * dt;
+          break;
         case 'sniper':
           // se pose en haut, verrouille la cible (ligne télégraphiée) puis tire un projectile rapide
           if (e.y < e.targetY * 0.6) { e.y += 120 * dt; break; }
@@ -764,7 +827,7 @@
   const angDiff = (a, b) => Math.abs((((a - b) % TAU) + TAU + Math.PI) % TAU - Math.PI);
   function shielded(e, b) {
     if (e.kind !== 'boss' || e.bk !== 7 || e.st === 0) return false;
-    return angDiff(Math.atan2(b.y - e.y, b.x - e.x), e.sa === undefined ? Math.PI / 2 : e.sa) < 1.9;
+    return angDiff(Math.atan2(b.y - e.y, b.x - e.x), e.sa === undefined ? Math.PI / 2 : e.sa) < DF().shield;
   }
   function supernova(e) {
     G.nova = { t: 0, x: e.x, y: e.y, r: 0, hit: 0 };
@@ -1253,6 +1316,22 @@
     enemies.splice(index, 1);
     G.kills++;
     comboUp();
+    if (e.kind === 'splitter') {
+      unlock('splitter');
+      for (const side of [-1, 1]) {
+        if (enemies.length > 14) break;
+        spawnEnemy('scout');
+        const m = enemies[enemies.length - 1];
+        m.x = clamp(e.x + side * 16, 20, W - 20); m.y = e.y; m.baseX = m.x; m.phase = side; m.hp = m.maxHp = 1; m.fireCd = rand(2.5, 4);
+      }
+    }
+    if (e.kind === 'sniper') unlock('sniper');
+    if (e.kind === 'boss') {
+      unlock('boss');
+      G.bossKills = (G.bossKills || 0) + 1;
+      if (G.modeId === 'bossrush' && G.bossKills >= 3) unlock('rush3');
+      if (e.bk === FINAL) unlock('nova');
+    }
     if (hasSkill('leech') && G.kills % 10 === 0) { player.hp = Math.min(player.maxHp, player.hp + 6); hc.hp = -1; popup(player.x, player.y - 26, '+6 HP', '#7bffb2'); }
     if (hasSkill('arc')) arcQ.push([e.x, e.y]);
     addScore(e.score, e.x, e.y, e.color);
@@ -1277,7 +1356,7 @@
       if (e.kind === 'tank') { buzz(14); G.hitstop = 0.04; }
       // petite "pitié" : plus de bonus quand on est à court de vie
       const pity = player.hp < player.maxHp * 0.4 ? 1.6 : 1;
-      if (G.modeId !== 'bossrush' && Math.random() < (e.kind === 'tank' ? 0.55 : e.kind === 'sniper' ? 0.25 : 0.11) * (hasSkill('scav') ? 2 : 1) * pity) dropPowerup(e.x, e.y);
+      if (G.modeId !== 'bossrush' && Math.random() < (e.kind === 'tank' ? 0.55 : e.kind === 'sniper' ? 0.25 : 0.11) * (hasSkill('scav') ? 2 : 1) * pity * DF().drops) dropPowerup(e.x, e.y);
     }
     updateHUD();
   }
@@ -1299,7 +1378,7 @@
       Sound.tone(300, 0.2, 'triangle', 0.07, 650);
       return;
     }
-    player.hp = G.modeId === 'onehit' ? 0 : Math.max(0, player.hp - Math.round(dmg * (hasSkill('plating') ? 0.75 : 1)));
+    player.hp = G.modeId === 'onehit' ? 0 : Math.max(0, player.hp - Math.max(1, Math.round(dmg * DF().dmg * (hasSkill('plating') ? 0.75 : 1))));
     player.invuln = 1.3;
     comboReset();
     G.shake = Math.max(G.shake, 14);
@@ -1589,6 +1668,11 @@
         ctx.lineTo(0, -e.r * 0.45); ctx.lineTo(e.r * 0.4, -e.r * 0.9); ctx.lineTo(e.r * 0.7, -e.r * 0.2);
         ctx.closePath(); ctx.fill();
         disc(0, 0, e.r * 0.22, e.st === 1 ? '#ffffff' : 'rgba(5,15,40,.85)');
+      } else if (e.kind === 'splitter') {
+        ctx.rotate(e.t * 1.4); poly(6, e.r, 0); ctx.fill();
+        ctx.strokeStyle = 'rgba(30,40,0,.8)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-e.r * 0.6, 0); ctx.lineTo(e.r * 0.6, 0); ctx.stroke();
+        disc(-e.r * 0.32, 0, e.r * 0.2, 'rgba(30,40,0,.85)'); disc(e.r * 0.32, 0, e.r * 0.2, 'rgba(30,40,0,.85)');
       } else if (e.kind === 'tank') {
         ctx.rotate(Math.sin(e.t * 0.8) * 0.15); poly(8, e.r, Math.PI / 8); ctx.fill();
         disc(0, 0, e.r * 0.48, 'rgba(20,8,35,.85)');
@@ -1721,7 +1805,7 @@
     Object.assign(G, {
       mode: 'playing', score: 0, time: 0, shake: 0, wave: 0, waveActive: false, wavePause: 1.3, remaining: 0,
       bossWave: false, spawnTimer: 0, nova: null, combo: 0, comboT: 0, mult: 1, maxCombo: 0, kills: 0, slow: 1, hitstop: 0, flash: 0, bs: 1,
-      freeze: 0, dbl: 0, waveHit: false, perfects: 0, puTimer: rand(8, 16)
+      freeze: 0, dbl: 0, waveHit: false, perfects: 0, bossKills: 0, puTimer: rand(8, 16)
     });
     if (!store.get('nebula.seen')) {
       store.set('nebula.seen', '1');
@@ -1757,7 +1841,7 @@
     el.finalScore.textContent = fmt(G.score);
     el.finalBest.textContent = fmt(G.best);
     const rank = G.score < 500 ? 'ROOKIE' : G.score < 2000 ? 'PILOT' : G.score < 5000 ? 'ACE' : G.score < 10000 ? 'COMMANDER' : 'LEGEND';
-    el.extra.textContent = (G.nova ? 'THE END · ' : '') + MODES[G.modeId].name + ' · ' + rank + ' · WAVE ' + G.wave + ' · ' + G.kills + ' KILLS · COMBO ×' + G.maxCombo + (G.perfects ? ' · ' + G.perfects + ' PERFECT' : '');
+    el.extra.textContent = (G.nova ? 'THE END · ' : '') + MODES[G.modeId].name + ' · ' + DF().name + ' · ' + rank + ' · WAVE ' + G.wave + ' · ' + G.kills + ' KILLS · COMBO ×' + G.maxCombo + (G.perfects ? ' · ' + G.perfects + ' PERFECT' : '');
     hc.best = '';
     updateHUD(); setHud(false);
     el.over.classList.remove('hidden');
@@ -1790,10 +1874,12 @@
   function renderSkins() {
     $('menu-grid').className = 'cards c3';
     $('menu-stats').innerHTML = shipStatsHTML();
-    $('menu-grid').innerHTML = SKINS.map((k, i) => '<button class="card skin' + (i === skinIdx ? ' on' : '') + '" data-skin="' + i + '">'
+    $('menu-grid').innerHTML = SKINS.map((k, i) => '<button class="card skin' + (i === skinIdx ? ' on' : '') + (skinOpen(k) ? '' : ' lock') + '" data-skin="' + i + '">'
       + '<svg viewBox="-26 -26 52 52" width="42" height="42"><polygon points="' + k.pts.map((q) => q.join(',')).join(' ') + '" fill="' + k.hull + '" stroke="' + k.line + '" stroke-width="1.5"/></svg>'
-      + '<b>' + k.name + '</b><i>' + (i === skinIdx ? 'EQUIPPED' : k.tag) + '</i></button>').join('');
+      + '<b>' + k.name + '</b><i>' + (!skinOpen(k) ? 'NEED ' + skinNeed(k) + ' ★' : i === skinIdx ? 'EQUIPPED' : k.tag) + '</i></button>').join('');
     $('menu-grid').querySelectorAll('[data-skin]').forEach((c) => c.addEventListener('click', () => {
+      const want = SKINS[+c.dataset.skin];
+      if (!skinOpen(want)) { $('menu-tag').textContent = want.name + ' unlocks at ' + skinNeed(want) + ' trophies (you have ' + got.length + ').'; Sound.tone(150, 0.12, 'square', 0.04, 100); return; }
       skinIdx = +c.dataset.skin; SHIP = SKINS[skinIdx];
       if (G.mode === 'paused' && player.alive) {
         const f = player.hp / player.maxHp;
@@ -1811,9 +1897,10 @@
     $('menu-stats').innerHTML = '<div class="sp-title">LOADOUT <i>' + eq.length + '/3 EQUIPPED</i></div>' + (eq.length
       ? eq.map((id) => { const k = SKILLS.find((x) => x.id === id); return '<div class="srow sk"><span>' + k.name + '</span><em>' + k.desc + '</em></div>'; }).join('')
       : '<div class="srow sk"><em>Nothing equipped</em></div>');
-    $('menu-grid').innerHTML = SKILLS.map((k) => '<button class="card skin' + (eq.includes(k.id) ? ' on' : '') + '" data-sk="' + k.id + '"><span>' + k.icon + '</span><b>' + k.name + '</b><i>' + (eq.includes(k.id) ? 'EQUIPPED' : 'TAP TO EQUIP') + '</i></button>').join('');
+    $('menu-grid').innerHTML = SKILLS.map((k) => '<button class="card skin' + (eq.includes(k.id) ? ' on' : '') + (skillOpen(k) ? '' : ' lock') + '" data-sk="' + k.id + '"><span>' + k.icon + '</span><b>' + k.name + '</b><i>' + (!skillOpen(k) ? 'NEED ' + skillNeed(k) + ' ★' : eq.includes(k.id) ? 'EQUIPPED' : 'TAP TO EQUIP') + '</i></button>').join('');
     $('menu-grid').querySelectorAll('[data-sk]').forEach((c) => c.addEventListener('click', () => {
-      const id = c.dataset.sk, at = eq.indexOf(id);
+      const id = c.dataset.sk, at = eq.indexOf(id), sk = SKILLS.find((x) => x.id === id);
+      if (!skillOpen(sk)) { $('menu-tag').textContent = sk.name + ' unlocks at ' + skillNeed(sk) + ' trophies (you have ' + got.length + ').'; Sound.tone(150, 0.12, 'square', 0.04, 100); return; }
       if (at >= 0) eq.splice(at, 1); else { eq.push(id); if (eq.length > 3) eq.shift(); }
       store.set('nebula.skills', JSON.stringify(eq));
       Sound.tone(700, 0.08, 'triangle', 0.04, 1000);
@@ -1822,6 +1909,7 @@
   }
   function updateModeUI() {
     document.querySelectorAll('.chip.mode').forEach((c) => { c.textContent = 'MODE · ' + MODES[G.modeId].name; });
+    document.querySelectorAll('.chip.diff').forEach((c) => { c.textContent = 'LEVEL · ' + DF().name; });
     el.beam.style.display = '';
     document.body.dataset.beam = MODES[G.modeId].beam ? '1' : '0';
   }
@@ -1843,12 +1931,57 @@
       renderModes();
     }));
   }
+  function renderTrophies() {
+    $('menu-grid').className = 'cards c3';
+    const info = (t) => '<div class="sp-title">TROPHIES <i>' + got.length + '/' + TROPHIES.length + '</i></div><div class="srow sk"><em>' + (t ? t.name + ' — ' + t.desc : 'Tap a trophy to see how to earn it.') + '</em></div>';
+    $('menu-stats').innerHTML = info(null);
+    $('menu-grid').innerHTML = TROPHIES.map((t) => '<button class="card skin' + (got.includes(t.id) ? ' on' : ' lock') + '" data-tr="' + t.id + '"><span>' + t.icon + '</span><b>' + t.name + '</b><i>' + (got.includes(t.id) ? 'UNLOCKED' : 'LOCKED') + '</i></button>').join('');
+    $('menu-grid').querySelectorAll('[data-tr]').forEach((c) => c.addEventListener('click', () => {
+      $('menu-stats').innerHTML = info(TROPHIES.find((x) => x.id === c.dataset.tr));
+    }));
+  }
+  function renderRedeem() {
+    $('menu-grid').className = 'redeem';
+    $('menu-stats').innerHTML = '<div class="sp-title">REDEEM CODE ' + (allOpen ? '<i>ACTIVE</i>' : '') + '</div><div class="srow sk"><em>Enter a code to unlock content. You have ' + got.length + '/' + TROPHIES.length + ' trophies.</em></div>';
+    $('menu-grid').innerHTML = '<input id="code-in" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" placeholder="CODE"><button class="cta" id="code-ok">REDEEM</button>';
+    const go = () => {
+      const v = ($('code-in').value || '').trim();
+      if (!v) return;
+      if (v === REDEEM_CODE) {
+        if (allOpen) { $('menu-tag').textContent = 'Code already active.'; return; }
+        allOpen = true; store.set('nebula.all', '1');
+        $('menu-tag').textContent = 'CODE ACCEPTED · all ships and skills unlocked!';
+        Sound.tone(600, 0.3, 'triangle', 0.07, 1600);
+        renderRedeem();
+        $('menu-tag').textContent = 'CODE ACCEPTED · all ships and skills unlocked!';
+      } else { $('menu-tag').textContent = 'Invalid code.'; Sound.tone(150, 0.15, 'square', 0.05, 90); }
+    };
+    $('code-ok').addEventListener('click', go);
+    $('code-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  }
+  function setDiff(id) {
+    if (!DIFFS[id]) return;
+    diffId = id; store.set('nebula.diff', id);
+    G.best = bestOf(G.modeId); hc.best = '';
+    updateModeUI(); updateHUD();
+  }
+  function renderDiff() {
+    $('menu-grid').className = 'cards c3';
+    const d = DF();
+    $('menu-stats').innerHTML = '<div class="sp-title">' + d.name + ' <i>BEST ' + fmt(bestOf(G.modeId)) + '</i></div><div class="srow sk"><em>' + d.desc + '</em></div>';
+    $('menu-grid').innerHTML = Object.keys(DIFFS).map((id) => '<button class="card skin' + (id === diffId ? ' on' : '') + '" data-diff="' + id + '"><span>' + DIFFS[id].icon + '</span><b>' + DIFFS[id].name + '</b><i>' + (id === diffId ? 'SELECTED' : 'TAP') + '</i></button>').join('');
+    $('menu-grid').querySelectorAll('[data-diff]').forEach((c) => c.addEventListener('click', () => {
+      setDiff(c.dataset.diff);
+      Sound.tone(700, 0.08, 'triangle', 0.04, 1000);
+      renderDiff();
+    }));
+  }
   let menuFrom = null;
   document.querySelectorAll('[data-menu]').forEach((b) => b.addEventListener('click', () => {
     const kind = b.dataset.menu;
     $('menu-title').textContent = kind.toUpperCase();
-    $('menu-tag').textContent = kind === 'skins' ? 'Tap a ship to equip it.' : kind === 'modes' ? 'Pick a game mode. It applies to your next run.' : 'Equip up to 3 skills.';
-    if (kind === 'skins') renderSkins(); else if (kind === 'modes') renderModes(); else renderSkills();
+    $('menu-tag').textContent = kind === 'skins' ? 'Tap a ship to equip it.' : kind === 'modes' ? 'Pick a game mode. It applies to your next run.' : kind === 'trophies' ? 'Complete goals to unlock trophies.' : kind === 'redeem' ? 'Type your code and press REDEEM.' : kind === 'difficulty' ? 'Applies to your next run. Records are kept per level.' : 'Equip up to 3 skills.';
+    if (kind === 'skins') renderSkins(); else if (kind === 'modes') renderModes(); else if (kind === 'trophies') renderTrophies(); else if (kind === 'redeem') renderRedeem(); else if (kind === 'difficulty') renderDiff(); else renderSkills();
     menuFrom = b.closest('.overlay');
     if (menuFrom) menuFrom.classList.add('hidden');
     $('overlay-menu').classList.remove('hidden');
@@ -1887,3 +2020,35 @@
   el.pulse.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); userActivated = true; usePulse(); });
   el.beam.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); userActivated = true; useBeam(); });
   el.bomb.addEventListener('click', (e) => { e.stopPropagation(); useBomb(); });
+  el.mute.addEventListener('click', () => {
+    Sound.on = !Sound.on;
+    store.set('nebula.mute', Sound.on ? '0' : '1');
+    updateMuteLabel();
+    if (Sound.on) { Sound.ensure(); Sound.tone(660, 0.08, 'triangle', 0.05, 880); }
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'playing') pauseGame(); });
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  /* ------------------------------- loop ------------------------------ */
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const raw = Math.min(0.045, Math.max(0, (now - last) / 1000));
+    last = now;
+    let dt = raw * G.slow;
+    if (G.hitstop > 0) { G.hitstop -= raw; dt = 0; }
+    if (G.mode === 'playing' || G.mode === 'dying') update(dt);
+    else {
+      updateBg(raw * (G.mode === 'paused' ? 0 : 0.45));
+      updateParticles(raw);
+    }
+    render();
+  }
+
+  fit();
+  setHud(false);
+  updateMuteLabel();
+  { const sm = store.get('nebula.mode'); if (MODES[sm]) G.modeId = sm; G.best = bestOf(G.modeId); }
+  updateModeUI();
+  updateHUD();
+  requestAnimationFrame(frame);
+})();
