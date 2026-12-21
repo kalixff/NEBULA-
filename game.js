@@ -1887,35 +1887,3 @@
   el.pulse.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); userActivated = true; usePulse(); });
   el.beam.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); userActivated = true; useBeam(); });
   el.bomb.addEventListener('click', (e) => { e.stopPropagation(); useBomb(); });
-  el.mute.addEventListener('click', () => {
-    Sound.on = !Sound.on;
-    store.set('nebula.mute', Sound.on ? '0' : '1');
-    updateMuteLabel();
-    if (Sound.on) { Sound.ensure(); Sound.tone(660, 0.08, 'triangle', 0.05, 880); }
-  });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'playing') pauseGame(); });
-  document.addEventListener('contextmenu', (e) => e.preventDefault());
-
-  /* ------------------------------- loop ------------------------------ */
-  function frame(now) {
-    requestAnimationFrame(frame);
-    const raw = Math.min(0.045, Math.max(0, (now - last) / 1000));
-    last = now;
-    let dt = raw * G.slow;
-    if (G.hitstop > 0) { G.hitstop -= raw; dt = 0; }
-    if (G.mode === 'playing' || G.mode === 'dying') update(dt);
-    else {
-      updateBg(raw * (G.mode === 'paused' ? 0 : 0.45));
-      updateParticles(raw);
-    }
-    render();
-  }
-
-  fit();
-  setHud(false);
-  updateMuteLabel();
-  { const sm = store.get('nebula.mode'); if (MODES[sm]) G.modeId = sm; G.best = bestOf(G.modeId); }
-  updateModeUI();
-  updateHUD();
-  requestAnimationFrame(frame);
-})();
