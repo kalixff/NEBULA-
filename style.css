@@ -416,17 +416,30 @@ button.card:active { transform: scale(.96); }
 .srow em { font-style: normal; letter-spacing: .04em; color: rgba(190,235,255,.75); font-size: 9px; }
 @media (max-width: 340px) { .cards.c3 { grid-template-columns: repeat(3, 84px); } }
 
-/* ---------- cooldowns bien visibles ---------- */
-.ab-btn { width: 58px; height: 58px; }
-.ab-btn .lbl { position: absolute; bottom: -14px; left: 50%; transform: translateX(-50%); font-size: 7px; font-weight: 700; letter-spacing: .16em; color: rgba(190,235,255,.85); pointer-events: none; }
-.ab-btn .cdn { position: absolute; inset: 0; display: none; place-items: center; font-size: 16px; font-weight: 800; color: #fff; text-shadow: 0 0 6px #000, 0 0 2px #000; pointer-events: none; }
-.ab-btn.cool .cdn { display: grid; }
-.ab-btn.cool { border-color: rgba(255,255,255,.2); color: rgba(174,238,255,.25); box-shadow: none; }
-.ab-btn:not(.cool) { border-color: #7ff0ff; box-shadow: 0 0 22px rgba(77,226,255,.6); }
-.ab-btn.ping { animation: abping .5s ease-out; }
-@keyframes abping { 0% { transform: scale(1.4); box-shadow: 0 0 40px #fff; } 100% { transform: scale(1); } }
-
-/* ---------- OMEGA BEAM + modes ---------- */
-.ab-btn.beam { right: calc(16px + env(safe-area-inset-right)); bottom: calc(108px + env(safe-area-inset-bottom)); }
-.ab-btn.beam:not(.cool) { border-color: #ffd166; color: #ffe9a8; box-shadow: 0 0 26px rgba(255,209,102,.75); }
-.chip.mode { border-color: rgba(255,209,102,.5); color: #ffe9a8; }
+/* ---------------- v3 additions ---------------- */
+.ab-btn .cdn { position: absolute; font-size: 12px; font-weight: 800; color: #eafcff; text-shadow: 0 0 8px #000; pointer-events: none; }
+.ab-btn.cool { color: rgba(174, 238, 255, 0.45); }
+.ab-btn.ping { animation: ping 0.45s ease-out; }
+@keyframes ping {
+  0%   { box-shadow: 0 0 0 0 rgba(120, 255, 220, 0.8); }
+  100% { box-shadow: 0 0 0 22px rgba(120, 255, 220, 0); }
+}
+.ab-btn.beam {
+  left: 50%; margin-left: -34px; width: 68px; height: 68px;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  border-color: rgba(255, 120, 230, 0.7);
+  color: #ffc2f0;
+  box-shadow: 0 0 24px rgba(255, 79, 216, 0.35);
+}
+.ab-btn.beam .lbl { font-size: 8px; letter-spacing: 0.08em; font-weight: 800; text-align: center; line-height: 1.2; }
+.ab-btn.beam .cdn { bottom: 9px; }
+.ab-btn.beam:not(.cool) { animation: beamReady 0.9s ease-in-out infinite; }
+@keyframes beamReady {
+  0%, 100% { box-shadow: 0 0 18px rgba(255, 79, 216, 0.4); }
+  50%      { box-shadow: 0 0 38px rgba(255, 79, 216, 0.95); }
+}
+.chip.quit { margin-top: 2px; border-color: rgba(255, 120, 145, 0.35); color: #ffb3c0; }
+.chips { flex-wrap: wrap; justify-content: center; }
+.hud-block .value.pop { animation: scorePop 0.18s ease-out; }
+@keyframes scorePop { 0% { transform: scale(1.16); } 100% { transform: scale(1); } }
+body[data-beam="0"] .ab-btn.beam { display: none; }

@@ -31,25 +31,25 @@
 
   <div id="banner"></div>
   <button id="btn-bomb" class="bomb-btn" aria-label="Bomb">✹<small id="bomb-n">1</small></button>
-  <button id="btn-dash" class="ab-btn dash" aria-label="Dash">»<small class="lbl">DASH</small><b class="cdn" id="cd-dash"></b></button>
-  <button id="btn-pulse" class="ab-btn pulse" aria-label="Pulse">◎<small class="lbl">PULSE</small><b class="cdn" id="cd-pulse"></b></button>
-  <button id="btn-beam" class="ab-btn beam" aria-label="Omega Beam">☄<small class="lbl">OMEGA</small><b class="cdn" id="cd-beam"></b></button>
+  <button id="btn-dash" class="ab-btn dash" aria-label="Dash">»<b id="cd-dash" class="cdn"></b></button>
+  <button id="btn-pulse" class="ab-btn pulse" aria-label="Pulse">◎<b id="cd-pulse" class="cdn"></b></button>
+  <button id="btn-beam" class="ab-btn beam" aria-label="Omega beam"><span class="lbl">OMEGA Lv.1</span><b id="cd-beam" class="cdn"></b></button>
 
   <div class="overlay" id="overlay-start">
     <div class="kicker">Sector 7 · Arcade</div>
     <h1 class="title">NEBULA<br><span>STRIKE</span></h1>
     <p class="tag">Drag to fly. Chain kills for combos. Double-tap = bomb.</p>
     <button class="cta" id="btn-start">START</button>
-    <div class="chips"><button class="chip mode" data-menu="modes">MODE</button></div>
     <div class="chips">
       <button class="chip" data-menu="skins">SKINS</button>
       <button class="chip" data-menu="skills">SKILLS</button>
+      <button class="chip mode" data-menu="modes">MODE</button>
     </div>
     <div class="hints">
       <div><span class="key">FINGER</span> Move the ship</div>
       <div><span class="key">AUTO</span> Autofire</div>
       <div><span class="key">2× TAP</span> Bomb (or B)</div>
-      <div><span class="key">E</span> Dash · <span class="key">Q</span> Pulse · <span class="key">R</span> Beam</div>
+      <div><span class="key">E</span> Dash · <span class="key">Q</span> Pulse</div>
       <div><span class="key">BEST</span> <span id="start-best">0</span></div>
     </div>
   </div>
@@ -64,10 +64,10 @@
       <div><span>BEST</span><strong id="final-best">0</strong></div>
     </div>
     <button class="cta" id="btn-restart">AGAIN</button>
-    <div class="chips"><button class="chip mode" data-menu="modes">MODE</button></div>
     <div class="chips">
       <button class="chip" data-menu="skins">SKINS</button>
       <button class="chip" data-menu="skills">SKILLS</button>
+      <button class="chip mode" data-menu="modes">MODE</button>
     </div>
   </div>
 
@@ -79,6 +79,7 @@
       <button class="chip" data-menu="skins">SKINS</button>
       <button class="chip" data-menu="skills">SKILLS</button>
     </div>
+    <button class="chip quit" id="btn-quit">MENU</button>
   </div>
 
   <div class="overlay hidden" id="overlay-menu">
