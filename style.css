@@ -443,3 +443,4 @@ button.card:active { transform: scale(.96); }
 .hud-block .value.pop { animation: scorePop 0.18s ease-out; }
 @keyframes scorePop { 0% { transform: scale(1.16); } 100% { transform: scale(1); } }
 body[data-beam="0"] .ab-btn.beam { display: none; }
+.ver { margin-top: 6px; font-size: 8px; letter-spacing: 0.22em; color: rgba(150, 205, 235, 0.4); }

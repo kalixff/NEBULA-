@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  /* NEBULA STRIKE v2 - combos, bombes, dashers, boss en 2 phases, musique */
+  /* NEBULA STRIKE v3 - build 3.0 */
   // Si un élément manque dans index.html (fichiers pas à jour), on renvoie un faux élément inerte
   // plutôt que de planter tout le jeu au chargement.
   const stubEl = () => {
