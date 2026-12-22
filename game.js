@@ -77,6 +77,40 @@
       src.connect(f); f.connect(g); g.connect(ac.destination);
       src.start(t);
     },
+    // souffle filtré programmable (type de filtre, fréquences, attaque, départ différé)
+    hiss(dur, vol, type, f0, f1, delay, attack) {
+      const ac = this.ac, t = ac.currentTime + (delay || 0), n = Math.floor(ac.sampleRate * dur);
+      const buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+      let last = 0; // bruit brun + blanc : plus grave et plus « matière » qu'un bruit blanc seul
+      for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; last = (last + 0.04 * w) / 1.04; d[i] = last * 3 + w * 0.3; }
+      const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+      src.buffer = buf; f.type = type;
+      f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (attack || 0.005));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(f); f.connect(g); g.connect(ac.destination); src.start(t);
+    },
+    // explosion : claquement sec, corps grondant, coup sourd
+    boom(size) {
+      if (!this.on || !this.ac) return;
+      const now = performance.now();
+      if (size < 1 && now - (this.bt2 || 0) < 45) return;
+      this.bt2 = now;
+      const k = Math.min(1.8, Math.max(0.35, size)), v = 0.9 + Math.random() * 0.25;
+      this.hiss(0.07, 0.12 * k, 'highpass', 2500 * v, 1200);
+      this.hiss(0.25 + 0.45 * k, 0.16 * k, 'lowpass', 1800 * v, 70);
+      this.tone(110 * v, 0.18 + 0.25 * k, 'sine', 0.12 * k, 32);
+    },
+    // OMEGA BEAM : montée en charge, détonation, puis flux soutenu
+    beam(wind, dur) {
+      if (!this.on || !this.ac) return;
+      this.tone(180, wind, 'sine', 0.07, 1600); this.tone(90, wind, 'sawtooth', 0.04, 800);
+      this.hiss(wind, 0.1, 'bandpass', 300, 5000, 0, wind * 0.9);
+      this.hiss(0.6, 0.3, 'lowpass', 3000, 80, wind); this.tone(80, 0.7, 'sine', 0.2, 28, wind);
+      this.hiss(dur + 0.25, 0.22, 'lowpass', 1400, 500, wind, 0.06);
+      this.hiss(dur, 0.06, 'bandpass', 3500, 2200, wind, 0.05);
+      this.tone(55, dur, 'sawtooth', 0.07, 48, wind); this.tone(56.5, dur, 'sawtooth', 0.07, 50, wind);
+    },
     arp(notes, step, type, vol) { notes.forEach((f, i) => this.tone(f, step * 1.7, type, vol, null, i * step)); },
     gameOver() { this.arp([392, 330, 262, 196, 147], 0.16, 'sawtooth', 0.05); this.noise(1.2, 0.18, 1800, 60); },
     music(dt) {
@@ -181,11 +215,11 @@
     onehit: { name: 'ONE HIT', icon: '☠', beam: false, desc: 'One hit and you are dead. Enemies start weak but grow tougher fast.' },
     bossrush: { name: 'BOSS RUSH', icon: '♛', beam: true, desc: 'Non-stop bosses, each tougher than the last. A little repair after each kill.' }
   };
-  // Niveaux de difficulté. HARD = la difficulté d'origine du jeu (tous les coefficients à 1).
+  // Niveaux de difficulté. NORMAL = la difficulté d'origine du jeu. PRISM ne dépasse pas NORMAL.
   const DIFFS = {
     easy:   { name: 'EASY',   icon: '☆', hp: 0.65, boss: 0.55, spd: 0.82, dmg: 0.7,  beam: 0.7,  rate: 0.75, pull: 0.45, shield: 1.15, drops: 1.4,  desc: 'Weaker enemies and bosses, slower and softer bullets, narrow AEGIS shield, faster OMEGA charge.' },
-    normal: { name: 'NORMAL', icon: '★', hp: 0.85, boss: 0.78, spd: 0.92, dmg: 0.85, beam: 0.85, rate: 0.87, pull: 0.55, shield: 1.55, drops: 1.15, desc: 'A fairer challenge: tougher than easy, but bosses and the AEGIS shield are more forgiving.' },
-    hard:   { name: 'HARD',   icon: '✪', hp: 1,    boss: 1,    spd: 1,    dmg: 1,    beam: 1,    rate: 1,    pull: 0.65, shield: 1.9,  drops: 1,    desc: 'The original difficulty. Full-strength bosses and the wide AEGIS shield. Good luck.' }
+    normal: { name: 'NORMAL', icon: '★', hp: 1,    boss: 1,    spd: 1,    dmg: 1,    beam: 1,    rate: 1,    pull: 0.65, shield: 1.9,  drops: 1,    desc: 'The original difficulty. Full-strength bosses and the wide AEGIS shield.' },
+    hard:   { name: 'HARD',   icon: '✪', hp: 1.3,  boss: 1.35, spd: 1.15, dmg: 1.25, beam: 1.2,  rate: 1.15, pull: 0.65, shield: 2.2,  drops: 0.8,  desc: 'Tougher enemies and bosses, faster and harsher bullets, fewer bonuses. Good luck.' }
   };
   let diffId = store.get('nebula.diff');
   if (!DIFFS[diffId]) diffId = 'normal';
@@ -532,6 +566,7 @@
     if (G.bossWave) {
       G.remaining = 0;
       spawnEnemy('boss');
+      if (enemies[enemies.length - 1].bk === 9) G.bs = (1 + Math.min(0.5, G.wave * 0.03)) * Math.min(1, DF().spd);
       const bn = BOSSES[Math.min(bossNo() - 1, FINAL)].name;
       el.wave.textContent = 'WAVE ' + G.wave + ' · BOSS';
       showBanner('⚠ ' + bn + ' ⚠', 'boss');
@@ -576,7 +611,7 @@
       const bi = Math.min(bossNo() - 1, FINAL);
       e.bk = bi; e.color = BOSSES[bi].color; e.name = BOSSES[bi].name;
       const B = BOSSES[bi];
-      e.hp = e.maxHp = Math.round((B.hp + G.wave * B.per) * (G.modeId === 'onehit' ? 0.6 + G.wave * 0.1 : 1) * DF().boss);
+      e.hp = e.maxHp = Math.round((B.hp + G.wave * B.per) * (G.modeId === 'onehit' ? 0.6 + G.wave * 0.1 : 1) * (bi === 9 ? Math.min(1, DF().boss) : DF().boss));
       e.armor = B.armor;
       if (bi === FINAL) e.r = 64;
     } else {
@@ -704,8 +739,7 @@
     if (!MODES[G.modeId].beam || G.mode !== 'playing' || !player.alive || player.beamT >= 0 || player.charge < beamNeed()) return;
     player.beamT = 0; player.beamTick = 0; player.charge = 0; unlock('beam');
     showBanner('OMEGA BEAM Lv.' + (player.beamUses + 1), 'clear');
-    Sound.tone(120, 0.55, 'sawtooth', 0.09, 900);
-    Sound.noise(0.55, 0.14, 200, 4500);
+    Sound.beam(BEAM.wind, BEAM.dur);
     Voice.say('Omega beam', 0.45, 0.95);
     buzz([20, 30, 40]);
   }
@@ -782,7 +816,7 @@
   }
   function explode(x, y, color, n) {
     burst(x, y, color, n || 26, 300, 0.7); ring(x, y, color, 300, 0.5);
-    Sound.noise(0.16 + (n || 26) / 220, 0.1 + (n || 26) / 450, 2600, 180);
+    Sound.boom((n || 26) / 36);
   }
   function shards(x, y, color, n) {
     for (let i = 0; i < n; i++) {
@@ -1122,7 +1156,7 @@
       Sound.tone(60, 0.8, 'sawtooth', 0.09, 160);
     }
     const R = e.rage, a = Math.atan2(player.y - e.y, player.x - e.x);
-    const cad = e.bk >= 12 && e.bk !== FINAL ? DF().rate : 1; // boss ajoutés : cadence selon la difficulté
+    const cad = e.bk === 9 || e.bk === FINAL ? 1 : e.bk >= 12 ? DF().rate : Math.max(1, DF().rate); // cadence selon la difficulté
     e.fireCd -= dt * cad;
     if (e.bk === 0) { // WARP VECTOR : tirs visés + anneaux, spirale en rage
       e.x = W / 2 + Math.sin(e.t * (R ? 0.9 : 0.65)) * (W * 0.3);
@@ -1727,17 +1761,15 @@
       Sound.tone(90, 0.8, 'sawtooth', 0.1, 30);
       showBanner('SECTOR CLEAR', 'clear');
       if (G.modeId === 'bossrush') { player.hp = Math.min(player.maxHp, player.hp + 25); hc.hp = -1; }
-      if (G.modeId !== 'bossrush') {
-        dropPowerup(e.x - 30, e.y, 'spread'); dropPowerup(e.x + 30, e.y, 'repair');
-        dropPowerup(e.x, e.y + 20, 'shield'); dropPowerup(e.x, e.y - 24, 'bomb');
-        if (!player.revenant && Math.random() < 0.3) dropPowerup(e.x + 52, e.y, 'revenant');
-      }
+      dropPowerup(e.x - 30, e.y, 'spread'); dropPowerup(e.x + 30, e.y, 'repair');
+      dropPowerup(e.x, e.y + 20, 'shield'); dropPowerup(e.x, e.y - 24, 'bomb');
+      if (!player.revenant && Math.random() < 0.3) dropPowerup(e.x + 52, e.y, 'revenant');
+      if (G.modeId === 'bossrush') dropPowerup(e.x - 52, e.y, 'recharge');
       buzz([20, 40, 30]);
     } else {
       explode(e.x, e.y, e.color, e.kind === 'tank' ? 34 : 20);
       shards(e.x, e.y, e.color, e.kind === 'tank' ? 12 : 7);
       G.shake = Math.max(G.shake, e.kind === 'tank' ? 8 : 3);
-      Sound.tone(e.kind === 'tank' ? 160 : 420, 0.12, 'square', 0.045, 80);
       if (e.kind === 'tank') { buzz(14); G.hitstop = 0.04; }
       // petite "pitié" : plus de bonus quand on est à court de vie
       const pity = player.hp < player.maxHp * 0.4 ? 1.6 : 1;
@@ -1764,7 +1796,7 @@
       Sound.tone(300, 0.2, 'triangle', 0.07, 650);
       return;
     }
-    player.hp = G.modeId === 'onehit' ? 0 : Math.max(0, player.hp - Math.max(1, Math.round(dmg * DF().dmg * (hasSkill('plating') ? 0.75 : 1))));
+    player.hp = G.modeId === 'onehit' ? 0 : Math.max(0, player.hp - Math.max(1, Math.round(dmg * (enemies.some((b) => b.kind === 'boss' && b.bk === 9) ? Math.min(1, DF().dmg) : DF().dmg) * (hasSkill('plating') ? 0.75 : 1))));
     player.invuln = 1.3;
     G.hurt = 0.7; G.glitch = 0.3;
     comboReset();
