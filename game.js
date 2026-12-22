@@ -469,7 +469,7 @@
     clearTimeout(bannerTimer);
     bannerTimer = setTimeout(() => { el.banner.className = ''; }, 1500);
   }
-  function hideOverlays() { el.start.classList.add('hidden'); el.over.classList.add('hidden'); el.pause.classList.add('hidden'); }
+  function hideOverlays() { el.start.classList.add('hidden'); el.over.classList.add('hidden'); el.pause.classList.add('hidden'); $('overlay-menu').classList.add('hidden'); }
   function setHud(on) { document.body.classList.toggle('hud-off', !on); }
   function popup(x, y, txt, color) {
     texts.push({ x, y, txt, color: color || '#eafcff', life: 0.9, max: 0.9, big: G.mult >= 4 });
