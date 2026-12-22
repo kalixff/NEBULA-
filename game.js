@@ -217,9 +217,9 @@
   };
   // Niveaux de difficulté. NORMAL = la difficulté d'origine du jeu. PRISM ne dépasse pas NORMAL.
   const DIFFS = {
-    easy:   { name: 'EASY',   icon: '☆', hp: 0.65, boss: 0.55, spd: 0.82, dmg: 0.7,  beam: 0.7,  rate: 0.75, pull: 0.45, shield: 1.15, drops: 1.4,  desc: 'Weaker enemies and bosses, slower and softer bullets, narrow AEGIS shield, faster OMEGA charge.' },
-    normal: { name: 'NORMAL', icon: '★', hp: 1,    boss: 1,    spd: 1,    dmg: 1,    beam: 1,    rate: 1,    pull: 0.65, shield: 1.9,  drops: 1,    desc: 'The original difficulty. Full-strength bosses and the wide AEGIS shield.' },
-    hard:   { name: 'HARD',   icon: '✪', hp: 1.3,  boss: 1.35, spd: 1.15, dmg: 1.25, beam: 1.2,  rate: 1.15, pull: 0.65, shield: 2.2,  drops: 0.8,  desc: 'Tougher enemies and bosses, faster and harsher bullets, fewer bonuses. Good luck.' }
+    easy:   { name: 'EASY',   icon: '☆', hp: 0.65, boss: 0.55, spd: 0.82, dmg: 0.7,  beam: 0.7,  rate: 0.75, pull: 0.8, shield: 1.15, drops: 1.4,  desc: 'Weaker enemies and bosses, slower and softer bullets, narrow AEGIS shield, faster OMEGA charge.' },
+    normal: { name: 'NORMAL', icon: '★', hp: 1,    boss: 1,    spd: 1,    dmg: 1,    beam: 1,    rate: 1,    pull: 1.3, shield: 1.9,  drops: 1,    desc: 'The original difficulty. Full-strength bosses and the wide AEGIS shield.' },
+    hard:   { name: 'HARD',   icon: '✪', hp: 1.3,  boss: 1.35, spd: 1.15, dmg: 1.25, beam: 1.2,  rate: 1.15, pull: 2, shield: 2.2,  drops: 0.8,  desc: 'Tougher enemies and bosses, faster and harsher bullets, fewer bonuses. Good luck.' }
   };
   let diffId = store.get('nebula.diff');
   if (!DIFFS[diffId]) diffId = 'normal';
@@ -2468,9 +2468,28 @@
     $('menu-grid').className = 'redeem';
     $('menu-stats').innerHTML = '<div class="sp-title">REDEEM CODE ' + (allOpen ? '<i>ACTIVE</i>' : '') + '</div><div class="srow sk"><em>Enter a code to unlock content. You have ' + got.length + '/' + TROPHIES.length + ' trophies.</em></div>';
     $('menu-grid').innerHTML = '<input id="code-in" type="text" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" placeholder="CODE"><button class="cta" id="code-ok">REDEEM</button>';
+    // code 1234 : liste des boss, pour affronter directement celui qu'on veut en Boss Rush
+    if (store.get('nebula.pick') === '1') {
+      const list = document.createElement('div');
+      list.style.cssText = 'grid-column:1/-1;width:100%;display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:38vh;overflow:auto';
+      BOSSES.forEach((b, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.textContent = (i + 1) + ' · ' + b.name;
+        btn.style.cssText = 'padding:10px 6px;border-radius:8px;background:rgba(255,255,255,.06);color:' + b.color + ';border:1px solid ' + b.color + ';font:inherit';
+        btn.addEventListener('click', () => { setMode('bossrush'); startGame(); G.wave = i; el.wave.textContent = 'WAVE ' + (i + 1); });
+        list.appendChild(btn);
+      });
+      $('menu-grid').appendChild(list);
+    }
     const go = () => {
       const v = ($('code-in').value || '').trim();
       if (!v) return;
+      if (v === '1234') {
+        store.set('nebula.pick', '1'); Sound.tone(600, 0.3, 'triangle', 0.07, 1600);
+        renderRedeem();
+        $('menu-tag').textContent = 'CODE ACCEPTED · pick any boss below!';
+        return;
+      }
       if (v === REDEEM_CODE) {
         if (allOpen) { $('menu-tag').textContent = 'Code already active.'; return; }
         allOpen = true; store.set('nebula.all', '1');
